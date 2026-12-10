@@ -187,3 +187,22 @@ def test_contribution_snapshot_and_model_helpers():
     assert cfg_standard.get_aspect_ratio() == 2.0
     cfg_zero_height = UserConfig(width=1280, height=0)
     assert cfg_zero_height.get_aspect_ratio() == 2.0
+
+
+def test_progression_guards_bool_nonfinite_and_preserves_active_days():
+    """Verify bool/non-finite inputs map to 0 and non-regression preserves active_days."""
+    assert calculate_milestone(True).milestone == ConstructionMilestone.PLOT
+    assert calculate_milestone(float("nan")).milestone == ConstructionMilestone.PLOT
+    assert calculate_milestone(float("inf")).milestone == ConstructionMilestone.PLOT
+
+    prev = calculate_property_state(
+        ContributionSnapshot(user_id=7, login="dev", total_contributions=350, active_days=120),
+        UserConfig(preserve_unlocks=True),
+    )
+    recovered = calculate_property_state(
+        ContributionSnapshot(user_id=7, login="dev", total_contributions=40, active_days=-5),
+        UserConfig(preserve_unlocks=True),
+        previous_state=prev,
+    )
+    assert recovered.total_contributions == 350
+    assert recovered.active_days == 120

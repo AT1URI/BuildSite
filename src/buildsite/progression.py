@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -23,6 +24,18 @@ from buildsite.models import (
 )
 
 
+def _normalize_non_negative_int(value: Any) -> int:
+    """Coerce contribution-like counters to a safe non-negative integer."""
+    if value is None or isinstance(value, bool):
+        return 0
+    if isinstance(value, float) and not math.isfinite(value):
+        return 0
+    try:
+        return max(0, int(value))
+    except (TypeError, ValueError, OverflowError):
+        return 0
+
+
 def get_milestone_spec(milestone: ConstructionMilestone) -> MilestoneSpec:
     """Retrieve the MilestoneSpec corresponding to a milestone enum."""
     for spec in MILESTONE_SPECS:
@@ -33,10 +46,7 @@ def get_milestone_spec(milestone: ConstructionMilestone) -> MilestoneSpec:
 
 def calculate_milestone(contributions: int) -> MilestoneSpec:
     """Determine the major milestone for a given contribution count."""
-    try:
-        safe_contributions = max(0, int(contributions or 0))
-    except (TypeError, ValueError):
-        safe_contributions = 0
+    safe_contributions = _normalize_non_negative_int(contributions)
     for spec in MILESTONE_SPECS:
         if spec.min_contributions <= safe_contributions <= spec.max_contributions:
             return spec
@@ -46,10 +56,7 @@ def calculate_milestone(contributions: int) -> MilestoneSpec:
 
 def get_micro_details(milestone: ConstructionMilestone, contributions: int) -> List[str]:
     """Return fine-grained architectural details unlocked within the milestone."""
-    try:
-        contributions = max(0, int(contributions or 0))
-    except (TypeError, ValueError):
-        contributions = 0
+    contributions = _normalize_non_negative_int(contributions)
     details: List[str] = []
 
     if milestone == ConstructionMilestone.PLOT:
@@ -160,10 +167,7 @@ def get_micro_details(milestone: ConstructionMilestone, contributions: int) -> L
 
 def calculate_micro_evolution(contributions: int) -> MicroEvolution:
     """Calculate the micro-progression within the active milestone."""
-    try:
-        safe_c = max(0, int(contributions or 0))
-    except (TypeError, ValueError):
-        safe_c = 0
+    safe_c = _normalize_non_negative_int(contributions)
     spec = calculate_milestone(safe_c)
 
     spec_index = MILESTONE_SPECS.index(spec)
@@ -243,15 +247,17 @@ def calculate_property_state(
     if config is None:
         config = UserConfig()
 
-    try:
-        total_c = max(0, int(snapshot.total_contributions or 0))
-    except (TypeError, ValueError):
-        total_c = 0
+    total_c = _normalize_non_negative_int(snapshot.total_contributions)
+    active_days = _normalize_non_negative_int(snapshot.active_days)
 
     # Preserve previous achievements if total contributions temporarily reduced
     if previous_state and config.preserve_unlocks:
         if previous_state.total_contributions > total_c:
             total_c = previous_state.total_contributions
+            active_days = max(
+                active_days,
+                _normalize_non_negative_int(previous_state.active_days),
+            )
 
     spec = calculate_milestone(total_c)
     micro = calculate_micro_evolution(total_c)
@@ -293,7 +299,7 @@ def calculate_property_state(
         login=snapshot.login,
         seed=seed_source,
         total_contributions=total_c,
-        active_days=snapshot.active_days,
+        active_days=active_days,
         milestone=spec.milestone,
         progress_ratio=micro.progress_ratio,
         active_layers=layers,
