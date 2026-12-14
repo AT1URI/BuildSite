@@ -74,3 +74,18 @@ def test_build_sitemap_xml_entry():
     # Priority clamping
     high_entry = build_sitemap_xml_entry("https://buildsite.dev", "2026-11-20", priority=1.5)
     assert "<priority>1.0</priority>" in high_entry
+
+
+def test_canonical_url_rejects_userinfo_and_validates_hostname_with_port():
+    """Verify embedded credentials and control chars are rejected and ports do not break allowlists."""
+    assert validate_canonical_url("https://buildsite.dev:443/docs", allowed_domains=["buildsite.dev"]) is True
+    assert validate_canonical_url("https://user:pass@buildsite.dev/docs", allowed_domains=["buildsite.dev"]) is False
+    assert validate_canonical_url("https://buildsite.dev@evil.org/phish", allowed_domains=["buildsite.dev"]) is False
+    assert validate_canonical_url("https://buildsite.dev/a\nb") is False
+
+
+def test_build_sitemap_xml_entry_handles_nonfinite_and_invalid_priority():
+    """Verify NaN, Inf, and non-numeric priorities safely fall back to 0.5."""
+    for bad_priority in (float("nan"), float("inf"), None, "invalid", True):
+        entry = build_sitemap_xml_entry("https://buildsite.dev", "2026-12-14", priority=bad_priority)
+        assert "<priority>0.5</priority>" in entry
