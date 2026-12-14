@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import math
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -46,14 +47,23 @@ def validate_canonical_url(url: str, allowed_domains: Optional[List[str]] = None
     if not url or not isinstance(url, str):
         return False
 
-    parsed = urlparse(url.strip())
-    if parsed.scheme.lower() != "https" or not parsed.netloc:
+    cleaned = url.strip()
+    if "\r" in cleaned or "\n" in cleaned:
+        return False
+
+    parsed = urlparse(cleaned)
+    hostname = (parsed.hostname or "").rstrip(".").lower()
+    if parsed.scheme.lower() != "https" or not hostname or parsed.username or parsed.password:
         return False
 
     if allowed_domains:
-        netloc = parsed.netloc.lower()
-        # Allow exact match or subdomain match
-        matched = any(netloc == d.lower() or netloc.endswith("." + d.lower()) for d in allowed_domains)
+        # Allow exact match or subdomain match against parsed hostname (never userinfo/port)
+        matched = False
+        for domain in allowed_domains:
+            norm = (domain or "").strip().lstrip(".").rstrip(".").lower()
+            if norm and (hostname == norm or hostname.endswith("." + norm)):
+                matched = True
+                break
         if not matched:
             return False
 
@@ -106,8 +116,17 @@ def build_sitemap_xml_entry(loc: str, lastmod: str, changefreq: str = "weekly", 
     if clean_freq not in allowed_freqs:
         clean_freq = "weekly"
 
-    # Clamp priority to [0.0, 1.0]
-    safe_priority = max(0.0, min(1.0, float(priority)))
+    # Clamp finite priority to [0.0, 1.0], falling back to 0.5 for NaN/invalid values
+    if isinstance(priority, bool):
+        numeric_priority = 0.5
+    else:
+        try:
+            numeric_priority = float(priority)
+        except (TypeError, ValueError):
+            numeric_priority = 0.5
+    if not math.isfinite(numeric_priority):
+        numeric_priority = 0.5
+    safe_priority = max(0.0, min(1.0, numeric_priority))
 
     return (
         f"  <url>\n"
