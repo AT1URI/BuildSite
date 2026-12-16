@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -37,7 +38,7 @@ def slugify_heading(title: str, seen_slugs: Optional[Set[str]] = None) -> str:
         clean = clean.encode("ascii", "ignore").decode("ascii")
         # Lowercase and replace non-alphanumeric with hyphens
         clean = re.sub(r"[^\w\s-]", "", clean).strip().lower()
-        base = re.sub(r"[-\s]+", "-", clean)
+        base = re.sub(r"[-\s]+", "-", clean).strip("-")
         if not base:
             base = "section"
 
@@ -189,7 +190,9 @@ def render_html_toc(
                 if child_sub:
                     child_html = f"\n{child_sub}\n"
 
-            items.append(f'<li><a href="#{node.slug}">{node.title}</a>{child_html}</li>')
+            safe_slug = html.escape(node.slug, quote=True)
+            safe_title = html.escape(node.title, quote=True)
+            items.append(f'<li><a href="#{safe_slug}">{safe_title}</a>{child_html}</li>')
 
         if not items:
             return ""
@@ -200,7 +203,8 @@ def render_html_toc(
     if not inner:
         return ""
 
-    return f'<nav class="{nav_class}">\n{inner}\n</nav>'
+    safe_nav_class = html.escape(nav_class, quote=True)
+    return f'<nav class="{safe_nav_class}">\n{inner}\n</nav>'
 
 
 def extract_table_of_contents(

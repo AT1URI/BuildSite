@@ -153,3 +153,15 @@ Benchmarks.
     assert "  - [Pipeline](#pipeline)" in toc["markdown"]
     assert "- [Performance](#performance)" in toc["markdown"]
     assert '<a href="#pipeline">Pipeline</a>' in toc["html"]
+
+
+def test_render_html_toc_escapes_html_and_trims_slug_hyphens():
+    assert slugify_heading("-- Overview --") == "overview"
+
+    flat = [(2, 'Q&A <Script> "Guide"', "qa-script-guide")]
+    tree = build_heading_tree(flat)
+    rendered = render_html_toc(tree, min_level=2, max_level=3, nav_class='toc "main"')
+
+    assert '<nav class="toc &quot;main&quot;">' in rendered
+    assert 'Q&amp;A &lt;Script&gt; &quot;Guide&quot;' in rendered
+    assert "<Script>" not in rendered
