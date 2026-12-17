@@ -70,11 +70,12 @@ class RouteTree:
         if not path or not isinstance(path, str):
             return "/"
 
-        # Strip query strings and fragment identifiers
-        path = path.split("?")[0].split("#")[0].strip()
+        # Strip query strings and fragment identifiers and unify separators
+        path = path.split("?")[0].split("#")[0].strip().replace("\\", "/")
 
-        # Check path traversal
-        if ".." in path or "%2e%2e" in path.lower():
+        # Check path traversal (raw and URL-encoded dot segments)
+        lowered = path.lower()
+        if ".." in lowered or "%2e%2e" in lowered or "%2e." in lowered or ".%2e" in lowered:
             raise ValueError(f"Path traversal detected in route: {path}")
 
         # Collapse consecutive slashes
@@ -129,13 +130,15 @@ class RouteTree:
                     curr.static_children[seg] = _RouteNode(seg)
                 curr = curr.static_children[seg]
 
+        is_new_route = not curr.is_terminal
         curr.is_terminal = True
         curr.route_pattern = clean_pattern
         curr.handler_id = handler_id
         curr.policy = policy
         curr.custom_cache_control = custom_cache_control
         curr.metadata = metadata or {}
-        self._route_count += 1
+        if is_new_route:
+            self._route_count += 1
 
     def match(self, path: str) -> Optional[RouteMatch]:
         """Matches a request path against the trie respecting strict segment precedence."""
@@ -194,7 +197,8 @@ class RouteTree:
             return None
 
         matched_node, matched_params = result
-        cache_hdr = matched_node.custom_cache_control or CACHE_CONTROL_DIRECTIVES.get(
+        custom_cc = (matched_node.custom_cache_control or "").strip()
+        cache_hdr = custom_cc or CACHE_CONTROL_DIRECTIVES.get(
             matched_node.policy, "no-cache"
         )
 
