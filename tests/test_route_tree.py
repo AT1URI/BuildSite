@@ -88,3 +88,20 @@ def test_route_tree_normalization():
     m = tree.match("/blog/announcement?utm_source=twitter#overview")
     assert m is not None
     assert m.handler_id == "blog_announcement"
+
+
+def test_route_tree_overwrite_count_whitespace_cache_and_backslash_traversal():
+    tree = RouteTree()
+    tree.register("/docs", "v1_handler", RoutePolicy.SSG_HTML, custom_cache_control="   ")
+    tree.register("/docs", "v2_handler", RoutePolicy.DYNAMIC_API, custom_cache_control="  ")
+
+    # Overwriting an existing route must not double-count route_count
+    assert tree.route_count == 1
+    matched = tree.match("/docs")
+    assert matched is not None
+    assert matched.handler_id == "v2_handler"
+    assert matched.cache_control == CACHE_CONTROL_DIRECTIVES[RoutePolicy.DYNAMIC_API]
+
+    # Mixed encoded/backslash traversal is rejected
+    assert tree.match(r"/docs\..\secret") is None
+    assert tree.match("/docs/%2e./secret") is None
