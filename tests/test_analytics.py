@@ -120,3 +120,21 @@ def test_analyze_contribution_calendar_none_count_handling():
     assert report["active_days"] == 1
     assert report["current_streak"] == 1
 
+
+def test_analytics_bool_count_invalid_refdate_and_nan_ttl_guards():
+    days = [
+        {"date": "2024-05-01", "count": True},
+        {"date": "2024-05-02", "count": 4},
+    ]
+    report = analyze_contribution_calendar(days, reference_date="not-a-valid-date")
+    assert report["total_contributions"] == 4
+    assert report["active_days"] == 1
+    assert report["current_streak"] == 1
+
+    now = [0.0]
+    cache = ConditionalETagCache(default_ttl_seconds=10.0, clock=lambda: now[0])
+    cache.store("user:nan", {"ok": True}, ttl_seconds=float("nan"))
+    assert cache.get_fresh("user:nan") == {"ok": True}
+    now[0] = 15.0
+    assert cache.get_fresh("user:nan") is None
+
