@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -41,7 +42,7 @@ def analyze_contribution_calendar(
     for entry in days or ():
         raw_date = entry.date if isinstance(entry, ContributionDay) else (entry.get("date") if isinstance(entry, dict) else None)
         raw_count = entry.count if isinstance(entry, ContributionDay) else (entry.get("count", 0) if isinstance(entry, dict) else 0)
-        if raw_count is None:
+        if raw_count is None or isinstance(raw_count, bool):
             raw_count = 0
         if not isinstance(raw_date, str):
             continue
@@ -67,7 +68,10 @@ def analyze_contribution_calendar(
 
     all_dates = sorted(by_date.keys())
     if isinstance(reference_date, str):
-        ref = date.fromisoformat(reference_date.strip()[:10])
+        try:
+            ref = date.fromisoformat(reference_date.strip()[:10])
+        except ValueError:
+            ref = all_dates[-1]
     elif isinstance(reference_date, date):
         ref = reference_date
     else:
@@ -184,10 +188,20 @@ class ConditionalETagCache:
         self.hits_fresh += 1
         return entry.payload
 
+    def _normalize_ttl(self, ttl_seconds: float | None) -> float:
+        if ttl_seconds is None:
+            return self.default_ttl_seconds
+        if isinstance(ttl_seconds, bool):
+            return self.default_ttl_seconds
+        ttl = float(ttl_seconds)
+        if not math.isfinite(ttl):
+            return self.default_ttl_seconds
+        return max(0.0, ttl)
+
     def store(self, key: str, payload: Any, etag: str = "", ttl_seconds: float | None = None) -> None:
         """Store or refresh a response payload and optional ETag with LRU bounding."""
         k = self._normalize_key(key)
-        ttl = self.default_ttl_seconds if ttl_seconds is None else float(ttl_seconds)
+        ttl = self._normalize_ttl(ttl_seconds)
         if k in self._store:
             self._store.move_to_end(k)
         elif len(self._store) >= self.max_entries:
@@ -196,7 +210,7 @@ class ConditionalETagCache:
             etag=etag.strip(),
             payload=payload,
             stored_at=self._clock(),
-            ttl_seconds=max(0.0, ttl),
+            ttl_seconds=ttl,
         )
 
     def handle_not_modified(self, key: str, ttl_seconds: float | None = None) -> Any | None:
@@ -208,7 +222,7 @@ class ConditionalETagCache:
             return None
         entry.stored_at = self._clock()
         if ttl_seconds is not None:
-            entry.ttl_seconds = max(0.0, float(ttl_seconds))
+            entry.ttl_seconds = self._normalize_ttl(ttl_seconds)
         self._store.move_to_end(k)
         self.hits_304 += 1
         return entry.payload
