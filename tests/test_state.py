@@ -106,3 +106,18 @@ def test_load_corrupt_and_non_dict_state_returns_none(tmp_path: Path):
     non_dict = tmp_path / "list_state.json"
     non_dict.write_text('["unexpected", "list"]', encoding="utf-8")
     assert load_state(non_dict) is None
+
+
+def test_load_state_clamps_negative_counts_and_nonfinite_progress_ratio(tmp_path: Path):
+    """Non-finite progress ratios and negative counts must load safely within valid bounds."""
+    state_file = tmp_path / "corrupt_fields.json"
+    state_file.write_text(
+        '{"user_id": 7, "total_contributions": -12, "active_days": -3, "last_contribution_count": -1, "progress_ratio": "NaN"}',
+        encoding="utf-8",
+    )
+    loaded = load_state(state_file)
+    assert loaded is not None
+    assert loaded.total_contributions == 0
+    assert loaded.active_days == 0
+    assert loaded.last_contribution_count == 0
+    assert loaded.progress_ratio == 0.0

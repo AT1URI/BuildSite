@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
@@ -24,22 +25,28 @@ class StateError(Exception):
     """Raised when loading or writing state fails."""
 
 
-def _safe_int(value: Any, default: int = 0) -> int:
+def _safe_int(value: Any, default: int = 0, min_value: Optional[int] = None) -> int:
     if isinstance(value, bool):
         return default
     try:
-        return int(value)
+        parsed = int(value)
     except (TypeError, ValueError):
         return default
+    if min_value is not None and parsed < min_value:
+        return min_value
+    return parsed
 
 
 def _safe_float(value: Any, default: float = 0.0) -> float:
     if isinstance(value, bool):
         return default
     try:
-        return float(value)
+        parsed = float(value)
     except (TypeError, ValueError):
         return default
+    if not math.isfinite(parsed):
+        return default
+    return parsed
 
 
 def load_state(state_file_path: Path | str) -> Optional[PropertyState]:
@@ -85,15 +92,15 @@ def load_state(state_file_path: Path | str) -> Optional[PropertyState]:
         user_id=_safe_int(data.get("user_id", 0)),
         login=str(data.get("login", "") or ""),
         seed=str(data.get("seed", "") or ""),
-        total_contributions=_safe_int(data.get("total_contributions", 0)),
-        active_days=_safe_int(data.get("active_days", 0)),
+        total_contributions=_safe_int(data.get("total_contributions", 0), min_value=0),
+        active_days=_safe_int(data.get("active_days", 0), min_value=0),
         milestone=milestone,
-        progress_ratio=_safe_float(data.get("progress_ratio", 0.0)),
+        progress_ratio=max(0.0, min(1.0, _safe_float(data.get("progress_ratio", 0.0)))),
         active_layers=list(raw_layers) if isinstance(raw_layers, list) else [],
         unlocked_features=list(raw_unlocked) if isinstance(raw_unlocked, list) else [],
         variation=data.get("variation"),
         last_updated=str(data.get("last_updated", "") or ""),
-        last_contribution_count=_safe_int(data.get("last_contribution_count", 0)),
+        last_contribution_count=_safe_int(data.get("last_contribution_count", 0), min_value=0),
         hash_signature=str(data.get("hash_signature", "") or "")
     )
 
@@ -123,8 +130,8 @@ def save_state(state: PropertyState, state_file_path: Path | str) -> None:
         "hash_signature": state.hash_signature,
     }
 
-    # Write to temporary file then replace atomically
-    tmp_path = path.with_suffix(".tmp")
+    # Write to unique temporary file then replace atomically
+    tmp_path = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     try:
         with open(tmp_path, "w", encoding="utf-8") as f:
             json.dump(payload, f, indent=2, sort_keys=True)
