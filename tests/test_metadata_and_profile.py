@@ -14,6 +14,12 @@ def test_site_metadata():
     assert invalid_meta.validate() is False
 
 
+def test_site_metadata_handles_nonstring_and_normalizes_tags():
+    meta = SiteMetadata(title=None, slug="ok", tags=[" Python ", "python", "", "  ", "3D"])
+    assert meta.validate() is False
+    assert meta.normalized_tags() == ["python", "3d"]
+
+
 def test_cohort_record():
     cohort = CohortRecord(cohort_id="2026-Q1", total_users=100, active_users=85)
     assert cohort.retention_rate == 0.85
