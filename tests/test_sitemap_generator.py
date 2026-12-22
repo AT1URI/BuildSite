@@ -130,3 +130,13 @@ def test_render_robots_txt():
     assert "Disallow: /admin" in robots
     assert "Disallow: /private/" in robots
     assert "Sitemap: https://example.com/sitemap.xml" in robots
+
+
+def test_sitemap_rejects_bool_priority_and_skips_blank_disallow():
+    gen = SitemapGenerator("https://example.com")
+    with pytest.raises(ValueError, match="Priority"):
+        gen.add_url("/bool-prio", priority=True)
+
+    robots = gen.render_robots_txt(disallow_paths=["", "   "])
+    assert "Disallow: /\n" not in robots
+    assert "Disallow:" in robots
