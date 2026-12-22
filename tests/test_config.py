@@ -114,3 +114,18 @@ def test_validate_config_and_default_helper():
     with pytest.raises(ConfigValidationError, match="Unsafe output directory"):
         bad_dir = UserConfig(output_dir="../escape")
         validate_config(bad_dir)
+
+
+def test_load_config_rejects_nonfinite_dimensions_and_invalid_visibility(tmp_path):
+    cfg_nan = tmp_path / "buildsite_nan.yml"
+    cfg_nan.write_text("render:\n  width: .nan\n", encoding="utf-8")
+    with pytest.raises(ConfigValidationError, match="render.width"):
+        load_config(str(cfg_nan))
+
+    cfg_inf = tmp_path / "buildsite_inf.yml"
+    cfg_inf.write_text("render:\n  height: .inf\n", encoding="utf-8")
+    with pytest.raises(ConfigValidationError, match="render.height"):
+        load_config(str(cfg_inf))
+
+    with pytest.raises(ConfigValidationError, match="Invalid visibility"):
+        validate_config(UserConfig(visibility="internal"))

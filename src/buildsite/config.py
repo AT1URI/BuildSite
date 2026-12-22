@@ -6,6 +6,7 @@ guarantees and security hardening against path traversal or injection.
 
 from __future__ import annotations
 
+import math
 import os
 import posixpath
 import re
@@ -47,7 +48,7 @@ def _parse_bounded_int(value: Any, default: int, min_val: int, max_val: int, fie
     if isinstance(value, bool) or not isinstance(value, (int, float, str)):
         raise ConfigValidationError(f"Invalid integer value for '{field_name}': {value!r}")
     if isinstance(value, float):
-        if value != int(value):
+        if not math.isfinite(value) or value != int(value):
             raise ConfigValidationError(f"Non-integer value for '{field_name}': {value!r}")
         parsed = int(value)
     elif isinstance(value, str):
@@ -193,4 +194,6 @@ def validate_config(cfg: UserConfig) -> None:
         raise ConfigValidationError(f"Invalid lighting '{cfg.lighting}': must be one of {sorted(VALID_LIGHTING_MODES)}.")
     if cfg.animation.lower() not in VALID_ANIMATION_MODES:
         raise ConfigValidationError(f"Invalid animation '{cfg.animation}': must be one of {sorted(VALID_ANIMATION_MODES)}.")
+    if cfg.visibility.lower() not in VALID_VISIBILITIES:
+        raise ConfigValidationError(f"Invalid visibility '{cfg.visibility}': must be one of {sorted(VALID_VISIBILITIES)}.")
     sanitize_output_dir(cfg.output_dir)
