@@ -163,9 +163,11 @@ class SitemapGenerator:
             cf = self.calculate_depth_changefreq(path)
 
         if priority is not None:
+            if isinstance(priority, bool) or not isinstance(priority, (int, float)):
+                raise ValueError(f"Priority must be a float between 0.0 and 1.0, got {priority!r}")
             if not (0.0 <= priority <= 1.0):
                 raise ValueError(f"Priority must be between 0.0 and 1.0, got {priority}")
-            prio = round(priority, 1)
+            prio = round(float(priority), 1)
         else:
             prio = round(self.calculate_depth_priority(path), 1)
 
@@ -259,11 +261,16 @@ class SitemapGenerator:
         Generates RFC 9309 compliant robots.txt referencing the sitemap.
         """
         lines = ["User-agent: *"]
+        added_disallow = False
         if disallow_paths:
             for p in disallow_paths:
-                clean_p = "/" + p.strip().lstrip("/")
+                stripped = (p or "").strip()
+                if not stripped:
+                    continue
+                clean_p = "/" + stripped.lstrip("/")
                 lines.append(f"Disallow: {clean_p}")
-        else:
+                added_disallow = True
+        if not added_disallow:
             lines.append("Disallow:")
 
         sitemap_url = f"{self.base_url}/{sitemap_filename.lstrip('/')}"
