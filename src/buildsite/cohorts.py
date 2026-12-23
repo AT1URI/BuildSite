@@ -12,7 +12,8 @@ class CohortRecord:
     def retention_rate(self) -> float:
         if self.total_users <= 0:
             return 0.0
-        return round(self.active_users / self.total_users, 4)
+        clamped_active = max(0, min(self.active_users, self.total_users))
+        return round(clamped_active / self.total_users, 4)
 
 def aggregate_cohort_retention(records: List[CohortRecord]) -> Dict[str, float]:
     """Aggregate retention rate across multiple cohort periods."""
