@@ -181,3 +181,23 @@ def test_generate_animated_turntable_null_and_negative_contributions(tmp_path: P
     assert ">0<" in svg_content
     root = ET.fromstring(svg_content)
     assert "svg" in root.tag.lower()
+
+
+def test_face_empty_points_raises_value_error():
+    """Verify Face rejects an empty vertex list instead of dividing by zero."""
+    with pytest.raises(ValueError, match="at least one vertex"):
+        Face([], (0, 0, 1), (255, 255, 255))
+
+
+def test_single_frame_turntable_has_no_conflicting_keyframes(tmp_path: Path):
+    """Verify single-frame turntable SVG omits contradictory 100% opacity:0 keyframe."""
+    state = PropertyState(login="solo", total_contributions=42, milestone=1)
+    config = UserConfig(username="solo")
+    webp_path = tmp_path / "solo.webp"
+    svg_path = tmp_path / "solo.svg"
+    generate_animated_turntable(state, config, webp_path, svg_path, num_frames=1)
+
+    svg_content = svg_path.read_text(encoding="utf-8")
+    assert "@keyframes showFrame0" not in svg_content
+    assert ".frame-0 {" in svg_content
+    assert "opacity: 1;" in svg_content

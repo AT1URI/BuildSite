@@ -49,6 +49,8 @@ class Face:
         alpha: int = 255,
         ambient: float = 0.45,
     ):
+        if not pts:
+            raise ValueError("Face requires at least one vertex")
         self.pts = pts
         self.normal = normal
         self.color = color
@@ -297,10 +299,17 @@ def generate_animated_turntable(
 
     total_duration = 5.6  # 5.6 seconds for full 360-degree loop
     keyframe_css = []
-    for i in range(num_frames):
-        start_pct = (i / num_frames) * 100
-        end_pct = ((i + 1) / num_frames) * 100
-        keyframe_css.append(f"""
+    if num_frames == 1:
+        keyframe_css.append("""
+    .frame-0 {
+      opacity: 1;
+    }
+""")
+    else:
+        for i in range(num_frames):
+            start_pct = (i / num_frames) * 100
+            end_pct = ((i + 1) / num_frames) * 100
+            keyframe_css.append(f"""
     .frame-{i} {{
       animation: showFrame{i} {total_duration}s infinite step-end;
     }}
