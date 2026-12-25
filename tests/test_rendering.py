@@ -274,3 +274,10 @@ def test_svg_null_and_negative_contributions_guards():
     root = ET.fromstring(svg_str)
     assert root.tag.endswith("svg")
     assert "0" in svg_str
+
+
+def test_image_to_base64_data_uri_normalizes_format():
+    """Verify image_to_base64_data_uri handles whitespace/lowercase/None format safely."""
+    img = Image.new("RGBA", (8, 8), (10, 20, 30, 255))
+    assert image_to_base64_data_uri(img, format=" jpeg ").startswith("data:image/jpeg;base64,")
+    assert image_to_base64_data_uri(img, format=None).startswith("data:image/png;base64,")  # type: ignore[arg-type]
