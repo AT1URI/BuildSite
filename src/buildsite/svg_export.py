@@ -45,7 +45,8 @@ def image_to_base64_data_uri(image: Optional[Image.Image], format: str = "PNG") 
         image = Image.new("RGBA", (1280, 640), (20, 24, 30, 255))
     buf = io.BytesIO()
     # JPEG optimization for background photography if opaque, PNG for alpha
-    if format.upper() == "JPEG":
+    norm_format = (format or "PNG").strip().upper()
+    if norm_format == "JPEG":
         rgb_img = image.convert("RGB")
         rgb_img.save(buf, format="JPEG", quality=90, optimize=True)
         mime = "image/jpeg"
@@ -191,7 +192,7 @@ def generate_svg(state: PropertyState, config: UserConfig, rendered_image: Optio
     <!-- Progress Bar Track -->
     <rect x="20" y="78" width="330" height="6" rx="3" fill="#334155" fill-opacity="0.7"/>
     <!-- Progress Bar Fill -->
-    <rect x="20" y="78" width="{min(330, max(6, int(330 * micro.progress_ratio)))}" height="6" rx="3" fill="url(#barGrad)"/>
+    <rect x="20" y="78" width="{min(330, max(6, int(330 * ratio_val)))}" height="6" rx="3" fill="url(#barGrad)"/>
 
     <!-- Next Unlock Indicator -->
     <text x="20" y="98" class="text-subtitle">Next: {next_title_safe} ({to_next_str} to unlock)</text>
