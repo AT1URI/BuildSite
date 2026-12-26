@@ -27,7 +27,8 @@ class AssetCategory(str, Enum):
 
     @classmethod
     def from_path(cls, path: str) -> "AssetCategory":
-        ext = os.path.splitext(path)[1].lower()
+        clean = str(path or "").strip().split("?", 1)[0].split("#", 1)[0]
+        ext = os.path.splitext(clean)[1].lower()
         if ext in {".js", ".mjs", ".cjs"}:
             return cls.JS
         elif ext in {".css", ".scss", ".sass"}:
@@ -96,8 +97,9 @@ class AssetTelemetryCollector:
         else:
             data = bytes(content)
 
+        clean_path = str(path or "").strip()
         raw_size = len(data)
-        cat = category or AssetCategory.from_path(path)
+        cat = category or AssetCategory.from_path(clean_path)
 
         # Compute Gzip compressed size (level 9 maximum compression)
         if raw_size == 0:
@@ -130,7 +132,7 @@ class AssetTelemetryCollector:
             reason = f"Sub-optimal compression ratio ({ratio:.2f}x < {self.budget.min_compression_ratio:.2f}x threshold)"
 
         record = AssetTelemetryRecord(
-            path=path,
+            path=clean_path,
             category=cat,
             raw_bytes=raw_size,
             gzip_bytes=gzip_size,

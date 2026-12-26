@@ -122,3 +122,15 @@ def test_diagnostic_report_and_reset():
     collector.reset()
     assert collector.total_raw_bytes == 0
     assert len(collector._records) == 0
+
+
+def test_asset_category_from_path_strips_query_and_fragment():
+    assert AssetCategory.from_path("dist/app.js?v=1234") == AssetCategory.JS
+    assert AssetCategory.from_path("styles/main.css#section") == AssetCategory.CSS
+    assert AssetCategory.from_path("  index.html?lang=en#top  ") == AssetCategory.HTML
+    assert AssetCategory.from_path(None) == AssetCategory.OTHER  # type: ignore[arg-type]
+
+    collector = AssetTelemetryCollector()
+    rec = collector.record_asset("  dist/app.js?hash=abc  ", "console.log(1);")
+    assert rec.path == "dist/app.js?hash=abc"
+    assert rec.category == AssetCategory.JS
