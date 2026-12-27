@@ -7,6 +7,7 @@ stale-while-revalidate (SWR) pipelines, cache hit ratios, and revalidation laten
 
 from __future__ import annotations
 
+import math
 import statistics
 import time
 from dataclasses import dataclass, field
@@ -80,6 +81,16 @@ class InvalidationRecord:
     timestamp: float = field(default_factory=time.time)
 
 
+def _safe_nonneg_float(value: float, fallback: float = 0.0) -> float:
+    try:
+        parsed = float(value)
+    except (TypeError, ValueError):
+        return fallback
+    if not math.isfinite(parsed) or parsed < 0.0:
+        return fallback
+    return parsed
+
+
 class ISGTelemetryEngine:
     """
     Centralized telemetry and observability rotary for Incremental Static Generation (ISG).
@@ -91,8 +102,10 @@ class ISGTelemetryEngine:
         target_hit_ratio: float = 0.85,
         max_p95_latency_ms: float = 500.0,
     ) -> None:
-        self.target_hit_ratio = max(0.0, min(1.0, float(target_hit_ratio)))
-        self.max_p95_latency_ms = max(1.0, float(max_p95_latency_ms))
+        raw_ratio = _safe_nonneg_float(target_hit_ratio, fallback=0.85)
+        self.target_hit_ratio = max(0.0, min(1.0, raw_ratio))
+        raw_max_lat = _safe_nonneg_float(max_p95_latency_ms, fallback=500.0)
+        self.max_p95_latency_ms = max(1.0, raw_max_lat)
         self.routes: Dict[str, RouteStats] = {}
         self.events: List[PageRenderEvent] = []
         self.invalidations: List[InvalidationRecord] = []
@@ -113,15 +126,15 @@ class ISGTelemetryEngine:
 
         if isinstance(status, str):
             try:
-                parsed_status = CacheEventStatus(status.upper())
+                parsed_status = CacheEventStatus(status.strip().upper())
             except ValueError:
                 parsed_status = CacheEventStatus.MISS
         else:
             parsed_status = status
 
-        dur = max(0.0, float(duration_ms))
+        dur = _safe_nonneg_float(duration_ms)
         size = max(0, int(content_bytes))
-        stale_age = max(0.0, float(stale_age_sec))
+        stale_age = _safe_nonneg_float(stale_age_sec)
 
         event = PageRenderEvent(
             route=clean_route,
@@ -162,7 +175,7 @@ class ISGTelemetryEngine:
         rec = InvalidationRecord(
             target=str(target or "").strip(),
             purged_routes_count=max(0, int(purged_routes_count)),
-            duration_ms=max(0.0, float(duration_ms)),
+            duration_ms=_safe_nonneg_float(duration_ms),
         )
         self.invalidations.append(rec)
         return rec
