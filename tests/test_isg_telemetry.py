@@ -135,3 +135,17 @@ def test_generate_diagnostic_report_and_reset():
     assert len(engine.events) == 0
     assert len(engine.invalidations) == 0
     assert engine.get_route_stats("/page-a") is None
+
+
+def test_isg_telemetry_whitespace_status_and_nonfinite_inputs():
+    engine = ISGTelemetryEngine(target_hit_ratio=float("nan"), max_p95_latency_ms=float("inf"))
+    assert engine.target_hit_ratio == 0.85
+    assert engine.max_p95_latency_ms == 500.0
+
+    ev = engine.record_access("/home", "  hit  ", duration_ms=float("inf"), stale_age_sec=float("nan"))
+    assert ev.status == CacheEventStatus.HIT
+    assert ev.duration_ms == 0.0
+    assert ev.stale_age_sec == 0.0
+
+    inv = engine.record_invalidation("tag:news", purged_routes_count=2, duration_ms=float("-5"))
+    assert inv.duration_ms == 0.0
