@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import shutil
 import time
@@ -46,7 +47,10 @@ class AtomicBuildCacheManager:
         max_entries: int = 5000,
     ) -> None:
         self.cache_dir = Path(cache_dir).resolve()
-        self.lock_timeout_sec = max(1.0, float(lock_timeout_sec))
+        raw_timeout = float(lock_timeout_sec)
+        if not math.isfinite(raw_timeout) or raw_timeout <= 0.0:
+            raw_timeout = 30.0
+        self.lock_timeout_sec = max(0.1, raw_timeout)
         self.max_entries = max(10, int(max_entries))
 
         self.cache_dir.mkdir(parents=True, exist_ok=True)
@@ -72,7 +76,7 @@ class AtomicBuildCacheManager:
         metadata: Optional[Dict[str, Any]] = None,
     ) -> CacheEntry:
         """Stores data in the cache atomically with cryptographic hash manifest."""
-        if not key or not isinstance(key, str):
+        if not key or not isinstance(key, str) or not key.strip():
             raise ValueError("Cache key must be a non-empty string")
 
         raw_bytes = data.encode("utf-8") if isinstance(data, str) else data
@@ -159,7 +163,14 @@ class AtomicBuildCacheManager:
 
     def acquire_lock(self, lock_name: str = "build.lock") -> Path:
         """Acquires an exclusive lock file, breaking orphaned locks exceeding timeout."""
-        lock_file = self.cache_dir / lock_name
+        clean_name = str(lock_name or "").strip()
+        if not clean_name:
+            raise ValueError("Lock name must be a non-empty string")
+        lock_file = (self.cache_dir / clean_name).resolve()
+        try:
+            lock_file.relative_to(self.cache_dir)
+        except ValueError as exc:
+            raise ValueError(f"Lock path escapes cache directory: {lock_name}") from exc
         now = time.time()
 
         if lock_file.exists():
