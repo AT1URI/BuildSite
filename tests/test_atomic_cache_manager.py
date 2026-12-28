@@ -130,3 +130,17 @@ def test_atomic_cache_clear(cache_dir: Path):
     manager.clear()
     assert manager.get_telemetry()["active_entries"] == 0
     assert manager.get("style.css") is None
+
+
+def test_atomic_cache_rejects_traversal_lock_and_blank_key(cache_dir: Path):
+    manager = AtomicBuildCacheManager(cache_dir, lock_timeout_sec=float("nan"))
+    assert manager.lock_timeout_sec == 30.0
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        manager.put("   ", b"data")
+
+    with pytest.raises(ValueError, match="escapes cache directory"):
+        manager.acquire_lock("../outside.lock")
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        manager.acquire_lock("   ")
