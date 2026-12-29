@@ -7,6 +7,7 @@ template rendering durations, cache hit ratios, and percentile performance metri
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -38,8 +39,8 @@ class RenderTelemetryRotary:
     def __init__(self, capacity: int = 250, breach_threshold_ms: float = 100.0):
         if capacity < 10:
             raise ValueError(f"capacity must be at least 10, got {capacity}")
-        if breach_threshold_ms <= 0:
-            raise ValueError(f"breach_threshold_ms must be positive, got {breach_threshold_ms}")
+        if not math.isfinite(breach_threshold_ms) or breach_threshold_ms <= 0:
+            raise ValueError(f"breach_threshold_ms must be positive and finite, got {breach_threshold_ms}")
 
         self.capacity = capacity
         self.breach_threshold_ms = breach_threshold_ms
@@ -57,20 +58,20 @@ class RenderTelemetryRotary:
         timestamp: Optional[float] = None,
     ) -> PageRenderSample:
         """Record an individual page generation metric into the circular ring buffer."""
-        if not route_path or not isinstance(route_path, str):
+        if not route_path or not isinstance(route_path, str) or not route_path.strip():
             raise ValueError("route_path must be a non-empty string")
-        if not template_name or not isinstance(template_name, str):
+        if not template_name or not isinstance(template_name, str) or not template_name.strip():
             raise ValueError("template_name must be a non-empty string")
-        if duration_ms < 0:
-            raise ValueError("duration_ms cannot be negative")
+        if not math.isfinite(duration_ms) or duration_ms < 0:
+            raise ValueError("duration_ms must be a finite non-negative number")
         if output_bytes < 0:
             raise ValueError("output_bytes cannot be negative")
 
         ts = time.time() if timestamp is None else timestamp
 
         sample = PageRenderSample(
-            route_path=route_path,
-            template_name=template_name,
+            route_path=route_path.strip(),
+            template_name=template_name.strip(),
             duration_ms=round(duration_ms, 3),
             output_bytes=output_bytes,
             is_cached=is_cached,
@@ -130,7 +131,11 @@ class RenderTelemetryRotary:
                 "total_samples": 0,
                 "cache_hit_ratio": 0.0,
                 "breach_count": 0,
-                "percentiles": self.compute_percentiles().p50_ms,
+                "p50_ms": 0.0,
+                "p90_ms": 0.0,
+                "p99_ms": 0.0,
+                "avg_ms": 0.0,
+                "max_ms": 0.0,
             }
 
         cached_count = sum(1 for s in samples if s.is_cached)
