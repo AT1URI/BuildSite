@@ -19,16 +19,18 @@ class AssetPipeline:
     """Processes static assets for immutable production caching and integrity verification."""
 
     def __init__(self, cache_max_age_sec: int = 31536000):
-        self.cache_max_age_sec = cache_max_age_sec
+        self.cache_max_age_sec = max(0, int(cache_max_age_sec))
 
     def fingerprint_path(self, relative_path: str, content: bytes) -> str:
         """Returns content-addressed path with 8-character hash slug."""
         if not relative_path or not isinstance(relative_path, str):
             raise ValueError("relative_path must be a non-empty string")
-        if ".." in relative_path or relative_path.startswith("/"):
+        clean_path = relative_path.strip()
+        if not clean_path:
+            raise ValueError("relative_path must be a non-empty string")
+        path_obj = PurePosixPath(clean_path)
+        if clean_path.startswith("/") or "\\" in clean_path or any(part == ".." for part in path_obj.parts):
             raise ValueError("relative_path must be a clean relative path without traversal")
-
-        path_obj = PurePosixPath(relative_path)
         digest = hashlib.sha256(content).hexdigest()[:8]
         stem = path_obj.stem
         suffix = path_obj.suffix

@@ -74,3 +74,18 @@ def test_generate_manifest():
     assert "public, max-age=86400, immutable" in css_entry["cache_control"]
     assert css_entry["sri_hash"].startswith("sha384-")
     assert "styles/theme." in css_entry["fingerprinted_path"]
+
+
+def test_fingerprint_path_allows_double_dot_filename_and_clamps_max_age():
+    pipeline = AssetPipeline(cache_max_age_sec=-100)
+    assert pipeline.cache_max_age_sec == 0
+
+    fp = pipeline.fingerprint_path("assets/v1..v2.js", b"export const ok = true;")
+    assert fp.startswith("assets/v1..v2.")
+    assert fp.endswith(".js")
+
+    with pytest.raises(ValueError, match="non-empty string"):
+        pipeline.fingerprint_path("   ", b"data")
+
+    with pytest.raises(ValueError, match="clean relative path"):
+        pipeline.fingerprint_path("assets\\..\\secret.js", b"data")
