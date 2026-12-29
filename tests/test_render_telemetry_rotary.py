@@ -92,3 +92,20 @@ def test_defensive_validation():
         rotary.record_render("/p", "t", -5.0, 100)
     with pytest.raises(ValueError):
         RenderTelemetryRotary(capacity=5)
+
+
+def test_summarize_empty_keys_and_nonfinite_validation():
+    rotary = RenderTelemetryRotary(capacity=20)
+    empty = rotary.summarize()
+    for key in ("total_samples", "cache_hit_ratio", "breach_count", "p50_ms", "p90_ms", "p99_ms", "avg_ms", "max_ms"):
+        assert key in empty
+    assert empty["p50_ms"] == 0.0
+
+    with pytest.raises(ValueError):
+        RenderTelemetryRotary(capacity=20, breach_threshold_ms=float("nan"))
+    with pytest.raises(ValueError):
+        rotary.record_render("   ", "t", 10.0, 100)
+    with pytest.raises(ValueError):
+        rotary.record_render("/p", "   ", 10.0, 100)
+    with pytest.raises(ValueError):
+        rotary.record_render("/p", "t", float("inf"), 100)
