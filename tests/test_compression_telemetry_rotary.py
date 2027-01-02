@@ -49,3 +49,17 @@ def test_wrap_around_and_quantiles():
 def test_invalid_capacity():
     with pytest.raises(ValueError):
         CompressionTelemetryRotary(capacity=0)
+
+
+def test_nonfinite_duration_trim_and_reset():
+    rotary = CompressionTelemetryRotary(capacity=5)
+    rotary.record("  app.js  ", raw_bytes=100, compressed_bytes=50, duration_ms=float("inf"), algorithm="  ")
+    summary = rotary.get_summary()
+    assert summary.p50_duration_ms == 0.0
+    assert rotary.buffer[0] is not None
+    assert rotary.buffer[0].asset_path == "app.js"
+    assert rotary.buffer[0].algorithm == "gzip"
+
+    rotary.reset()
+    assert rotary.get_summary().sample_count == 0
+    assert rotary.total_records == 0

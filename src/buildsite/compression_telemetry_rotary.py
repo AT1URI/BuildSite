@@ -6,6 +6,7 @@ size ratios, compression latencies, and bundle bandwidth savings.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
@@ -61,12 +62,13 @@ class CompressionTelemetryRotary:
         duration_ms: float,
         algorithm: str = "gzip",
     ) -> None:
+        safe_duration = duration_ms if (math.isfinite(duration_ms) and duration_ms >= 0.0) else 0.0
         record = AssetCompressionRecord(
-            asset_path=asset_path,
+            asset_path=str(asset_path or "").strip(),
             raw_bytes=max(0, raw_bytes),
             compressed_bytes=max(0, compressed_bytes),
-            duration_ms=max(0.0, duration_ms),
-            algorithm=algorithm,
+            duration_ms=safe_duration,
+            algorithm=str(algorithm or "gzip").strip() or "gzip",
         )
         self.buffer[self.head] = record
         self.head = (self.head + 1) % self.capacity
@@ -100,3 +102,9 @@ class CompressionTelemetryRotary:
             p90_duration_ms=round(p90, 2),
             p99_duration_ms=round(p99, 2),
         )
+
+    def reset(self) -> None:
+        self.buffer = [None] * self.capacity
+        self.head = 0
+        self.count = 0
+        self.total_records = 0
